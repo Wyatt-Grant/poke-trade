@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Link Cable — Gen III Pokémon Trade</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root{
+    --ink:#1a2238;          /* deep indigo, like the GBA shell shadow */
+    --paper:#eef1f7;        /* cool off-white screen */
+    --screen:#dfe7e2;       /* faint LCD green-grey */
+    --cable:#e84a5f;        /* link-cable red */
+    --cable-2:#ff8264;      /* warm coral */
+    --gold:#f6b03c;         /* pokeball band */
+    --line:#c3cad9;
+    --ok:#2a9d6f;
+    --mono:'DM Mono',ui-monospace,'SF Mono',Menlo,monospace;
+    --disp:'Space Grotesk',-apple-system,system-ui,sans-serif;
+  }
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:var(--disp);background:var(--paper);color:var(--ink);
+    min-height:100vh;line-height:1.5;
+    background-image:radial-gradient(var(--line) 0.5px,transparent 0.5px);
+    background-size:22px 22px;
+  }
+  .wrap{max-width:940px;margin:0 auto;padding:32px 20px 80px}
+
+  /* header / the cable */
+  header{display:flex;align-items:center;gap:16px;margin-bottom:8px}
+  .ball{width:34px;height:34px;border-radius:50%;flex:0 0 auto;
+    background:linear-gradient(180deg,var(--cable) 0 47%,#fff 47% 53%,var(--paper) 53% 100%);
+    border:2.5px solid var(--ink);position:relative}
+  .ball::after{content:"";position:absolute;inset:0;margin:auto;width:9px;height:9px;
+    border-radius:50%;background:#fff;border:2.5px solid var(--ink)}
+  h1{font-weight:700;font-size:1.5rem;letter-spacing:-0.02em}
+  .sub{font-family:var(--mono);font-size:.78rem;color:#647;
+    letter-spacing:.04em;text-transform:uppercase;margin:2px 0 28px;padding-left:50px}
+
+  /* connection bar */
+  .conn{border:2px solid var(--ink);border-radius:14px;background:#fff;
+    padding:18px;margin-bottom:26px;
+    box-shadow:5px 5px 0 var(--ink);transition:background .2s,border-color .2s}
+  .conn.live{background:#eafaf2;border-color:var(--ok);
+    box-shadow:5px 5px 0 var(--ok)}
+  .conn.live h2{color:var(--ok)}
+  .conn .banner{display:none;align-items:center;gap:8px;margin-top:12px;
+    font-family:var(--disp);font-weight:600;font-size:1rem;color:var(--ok)}
+  .conn.live .banner{display:flex}
+  .conn .banner .check{width:22px;height:22px;border-radius:50%;
+    background:var(--ok);color:#fff;display:grid;place-items:center;
+    font-size:.9rem;flex:0 0 auto}
+  .conn h2{font-size:.82rem;text-transform:uppercase;letter-spacing:.08em;
+    font-family:var(--mono);margin-bottom:14px;color:#647}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .code{font-family:var(--mono);font-size:1.3rem;font-weight:500;
+    background:var(--screen);border:2px solid var(--ink);border-radius:8px;
+    padding:8px 16px;letter-spacing:.18em;user-select:all}
+  input[type=text]{font-family:var(--mono);font-size:1.05rem;
+    border:2px solid var(--ink);border-radius:8px;padding:9px 14px;
+    width:170px;text-transform:uppercase;letter-spacing:.12em;background:#fff}
+  input:focus{outline:none;box-shadow:0 0 0 3px var(--gold)}
+  button{font-family:var(--disp);font-weight:500;font-size:.95rem;cursor:pointer;
+    border:2px solid var(--ink);border-radius:8px;padding:9px 18px;
+    background:var(--ink);color:#fff;transition:transform .06s}
+  button:hover:not(:disabled){transform:translateY(-1px)}
+  button:active:not(:disabled){transform:translateY(1px)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button.ghost{background:#fff;color:var(--ink)}
+  button.go{background:var(--cable);border-color:var(--ink)}
+  .status{font-family:var(--mono);font-size:.8rem;margin-left:auto;
+    display:flex;align-items:center;gap:7px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--line)}
+  .dot.live{background:var(--ok);box-shadow:0 0 0 0 var(--ok);
+    animation:pulse 1.6s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(42,157,111,.5)}
+    100%{box-shadow:0 0 0 8px rgba(42,157,111,0)}}
+
+  /* two-sided board */
+  .board{display:grid;grid-template-columns:1fr 1fr;gap:18px;
+    align-items:start;margin-bottom:24px}
+  @media(max-width:680px){.board{grid-template-columns:1fr;gap:14px;margin-top:14px}}
+  .side{border:2px solid var(--ink);border-radius:14px;background:#fff;
+    padding:16px;box-shadow:5px 5px 0 var(--ink)}
+  .side h3{font-size:.8rem;font-family:var(--mono);text-transform:uppercase;
+    letter-spacing:.07em;margin-bottom:4px;color:#647}
+  .trainer{font-weight:700;font-size:1.05rem;margin-bottom:14px;min-height:1.4em}
+
+  .mon{display:flex;align-items:center;gap:12px;border:2px solid var(--line);
+    border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;
+    background:#fff;transition:border-color .12s,background .12s}
+  .mon:hover{border-color:var(--ink)}
+  .mon.sel{border-color:var(--cable);background:#fff5f3;
+    box-shadow:inset 0 0 0 1px var(--cable)}
+  .mon .px{width:68px;height:56px;border-radius:8px;background:var(--screen);
+    display:grid;place-items:center;font-size:1.4rem;flex:0 0 auto;overflow:hidden}
+  .mon .px img{width:100%;height:100%;object-fit:contain;image-rendering:auto}
+  .mon .meta{flex:1;min-width:0}
+  .mon .nm{font-weight:500;font-size:1rem}
+  .mon .dx{font-family:var(--mono);font-size:.74rem;color:#869}
+  .mon .lv{font-family:var(--mono);font-size:.82rem;font-weight:500}
+  .drop{border:2px dashed var(--line);border-radius:10px;padding:26px;
+    text-align:center;font-family:var(--mono);font-size:.84rem;color:#869;
+    cursor:pointer}
+  .drop:hover{border-color:var(--ink);color:var(--ink)}
+
+  /* offer/confirm strip */
+  .deal{border:2px solid var(--ink);border-radius:14px;background:var(--gold);
+    padding:18px;box-shadow:5px 5px 0 var(--ink);margin-bottom:18px;
+    display:none}
+  .deal.show{display:block}
+  .deal .line{display:flex;align-items:center;justify-content:center;gap:14px;
+    font-weight:500;flex-wrap:wrap;margin-bottom:14px}
+  .deal .chip{background:#fff;border:2px solid var(--ink);border-radius:8px;
+    padding:6px 12px;font-family:var(--mono);font-size:.9rem}
+  .deal .arrows{font-size:1.3rem}
+  .deal .actions{display:flex;gap:10px;justify-content:center}
+
+  .log{font-family:var(--mono);font-size:.78rem;color:#647;
+    background:#fff;border:2px solid var(--line);border-radius:10px;
+    padding:12px 14px;max-height:130px;overflow:auto;white-space:pre-wrap}
+  .err{color:var(--cable);font-weight:500}
+  .hide{display:none}
+  .dl{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="ball"></div>
+    <div>
+      <h1>Link Cable</h1>
+    </div>
+  </header>
+  <div class="sub">Gen III live trade · FireRed / LeafGreen / Ruby / Sapphire / Emerald · evolves trade Pokémon</div>
+
+  <!-- CONNECT -->
+  <div class="conn" id="connPanel">
+    <h2>Connection</h2>
+    <div class="row">
+      <span>Your code:</span>
+      <span class="code" id="myCode">····</span>
+      <button class="ghost" id="copyCode">Copy</button>
+      <span style="opacity:.4">|</span>
+      <input type="text" id="peerInput" placeholder="FRIEND CODE" maxlength="8">
+      <button class="go" id="connectBtn">Connect</button>
+      <span class="status"><span class="dot" id="connDot"></span><span id="connText">offline</span></span>
+    </div>
+    <div class="banner" id="connBanner">
+      <span class="check">✓</span><span id="connBannerText">Connected</span>
+    </div>
+  </div>
+
+  <!-- BOARD -->
+  <div class="board">
+    <div class="side" id="meSide">
+      <h3>You</h3>
+      <div class="trainer" id="meTrainer">—</div>
+      <div class="drop" id="meDrop">Drop or choose your .sav file</div>
+      <input type="file" id="meFile" accept=".sav" class="hide">
+      <div id="meList"></div>
+    </div>
+
+    <div class="side" id="youSide">
+      <h3>Partner</h3>
+      <div class="trainer" id="youTrainer">waiting…</div>
+      <div id="youList"><div class="drop" style="cursor:default">Partner's party appears here once connected</div></div>
+    </div>
+  </div>
+
+  <!-- INCOMING PROPOSAL -->
+  <div class="deal" id="proposal" style="background:var(--cable);color:#fff">
+    <div class="line" id="proposalText" style="color:#fff">—</div>
+    <div class="actions">
+      <button class="ghost" id="declineProp">Decline</button>
+      <button class="go" id="acceptProp">Accept</button>
+    </div>
+  </div>
+
+  <!-- DEAL -->
+  <div class="deal" id="deal">
+    <div class="line">
+      <span class="chip" id="dealMine">—</span>
+      <span class="arrows">⇄</span>
+      <span class="chip" id="dealTheirs" >—</span>
+    </div>
+    <div class="actions">
+      <button class="ghost" id="cancelDeal">Cancel</button>
+      <button class="go" id="confirmDeal">Propose trade</button>
+    </div>
+  </div>
+
+  <div class="log" id="log">Boot…</div>
+  <div class="dl" id="dlArea"></div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   GEN III SAVE ENGINE (.sav)
+   Section footer: id@0xFF4, chk@0xFF6, sig 0x08012025@0xFF8, saveindex@0xFFC.
+   Sections are 4 KB on a fixed grid from byte 0. Team = section id 1; the party
+   block is at count@0x034 / mons@0x038 in FireRed/LeafGreen and
+   count@0x234 / mons@0x238 in Ruby/Sapphire/Emerald (auto-detected).
+   Each mon is 100 bytes. Two save slots; the higher save-index wins.
+   ============================================================ */
+const SEC = 0x1000, SIG = 0x08012025;
+const CHK_LEN = {0:3884,1:3968,2:3968,3:3968,4:3848,13:2000}; // default 3968
+const clen = id => CHK_LEN[id] ?? 3968;
+
+/* Gen III trade-evolution table, keyed by INTERNAL species index (the value the
+   save actually stores — not National Dex number). For Pokémon #1-251 the two
+   numbering schemes coincide, but the Hoenn species differ, so Politoed and the
+   Clamperl line use their internal indices (186, 373, 374). In Gen III, ANY held
+   item is consumed on a trade evolution (the held-item glitch), so on every
+   evolution below we zero the held item. */
+const TRADE_EVOS = {
+  64:65,   // Kadabra   -> Alakazam
+  67:68,   // Machoke   -> Machamp
+  75:76,   // Graveler  -> Golem
+  93:94,   // Haunter   -> Gengar
+  61:186,  // Poliwhirl + King's Rock   -> Politoed
+  95:208,  // Onix      + Metal Coat    -> Steelix
+  123:212, // Scyther   + Metal Coat    -> Scizor
+  117:230, // Seadra    + Dragon Scale  -> Kingdra
+  373:374, // Clamperl  + DeepSeaTooth  -> Huntail
+};
+const evoName = sp => dexName(sp);
+
+function u16(d,o){return d[o]|d[o+1]<<8}
+function u32(d,o){return (d[o]|d[o+1]<<8|d[o+2]<<16|d[o+3]<<24)>>>0}
+function setu16(d,o,v){d[o]=v&255;d[o+1]=(v>>8)&255}
+function setu32(d,o,v){d[o]=v&255;d[o+1]=(v>>8)&255;d[o+2]=(v>>16)&255;d[o+3]=(v>>>24)&255}
+
+function secChecksum(d,base,id){
+  let s=0; const n=clen(id);
+  for(let i=0;i<n;i+=4){ s=(s + u32(d,base+i))>>>0; }
+  return ((s&0xFFFF)+(s>>>16))&0xFFFF;
+}
+/* Gen III save layout: the file holds TWO 14-section game-save blocks. Block A
+   starts at 0x0000 and block B at 0x0E000 (14 * 0x1000), so block B crosses the
+   64 KB bank boundary. The game alternates which block it writes on each save,
+   so one block is the current save and the other is the previous one. Each
+   section is a 4 KB unit with a footer: section-ID at +0xFF4, signature
+   0x08012025 at +0xFF8, save-index at +0xFFC.
+
+   Selecting the active block (matching what the cartridge loads):
+     • A block is usable only if all 14 section IDs (0..13) are present and every
+       section's checksum is valid. A torn/partial block (e.g. a 64 KB rip where
+       block B is incomplete) is rejected.
+     • Among usable blocks, the one with the higher save-index wins. The index is
+       read from the block's section ID 0 (per the hardware, the index of the
+       last-written section decides recency; all sections in a block share it, so
+       section 0 is a reliable representative).
+   This replaces the old "scan the whole file, take the global-max save-index"
+   approach, which could latch onto stale sections lying outside the two blocks. */
+const BLOCK_BASES = [0x0000, 0x0E000];
+const SECTIONS_PER_BLOCK = 14;
+function readBlock(d, base){
+  if(base + SECTIONS_PER_BLOCK*SEC > d.length) return null;
+  const byId = {};
+  let saveIndex = -1;
+  for(let i=0;i<SECTIONS_PER_BLOCK;i++){
+    const off = base + i*SEC;
+    if(u32(d,off+0xFF8) !== SIG) return null;          // not a real section
+    const id = u16(d,off+0xFF4);
+    if(id>13 || id in byId) return null;               // bad/duplicate id
+    if(u16(d,off+0xFF6) !== secChecksum(d,off,id)) return null; // checksum fail
+    byId[id] = off;
+    if(id===0) saveIndex = u32(d,off+0xFFC);
+  }
+  for(let id=0;id<14;id++) if(!(id in byId)) return null; // must have all 14
+  return { base, byId, saveIndex };
+}
+/* Return the offset map of the active block's sections, or null if neither
+   block is valid. */
+function activeBlock(d){
+  let best=null;
+  for(const base of BLOCK_BASES){
+    const blk = readBlock(d, base);
+    if(blk && (best===null || blk.saveIndex > best.saveIndex)) best = blk;
+  }
+  return best;
+}
+function findSectionById(d, id){
+  const blk = activeBlock(d);
+  if(!blk) return -1;
+  return id in blk.byId ? blk.byId[id] : -1;
+}
+function teamOffset(d){ return findSectionById(d,1); }   // team/party = section id 1
+
+/* The party block sits at different offsets inside section 1 depending on the
+   game: FireRed/LeafGreen use count@0x034 / mons@0x038, while Ruby/Sapphire/
+   Emerald use count@0x234 / mons@0x238. Probe both and accept whichever yields a
+   sane party count (1..6). Returns {countOff, monOff} or null. */
+const PARTY_LAYOUTS=[
+  {countOff:0x034, monOff:0x038},  // FireRed / LeafGreen
+  {countOff:0x234, monOff:0x238},  // Ruby / Sapphire / Emerald
+];
+function partyLayout(d, toff){
+  for(const L of PARTY_LAYOUTS){
+    const c=u32(d,toff+L.countOff);
+    if(c>=1 && c<=6) return L;
+  }
+  return null;
+}
+// substructure orders by personality%24
+const ORD=["GAEM","GAME","GEAM","GEMA","GMAE","GMEA","AGEM","AGME","AEGM","AEMG","AMGE","AMEG",
+ "EGAM","EGMA","EAGM","EAMG","EMGA","EMAG","MGAE","MGEA","MAGE","MAEG","MEGA","MEAG"];
+
+function decryptMon(d,o){
+  const pv=u32(d,o), otid=u32(d,o+4), key=(pv^otid)>>>0;
+  const dec=new Uint8Array(48);
+  for(let i=0;i<48;i+=4){
+    const v=(u32(d,o+32+i)^key)>>>0;
+    dec[i]=v&255;dec[i+1]=(v>>8)&255;dec[i+2]=(v>>16)&255;dec[i+3]=(v>>>24)&255;
+  }
+  const order=ORD[pv%24], sub={};
+  for(let k=0;k<4;k++) sub[order[k]]=dec.subarray(k*12,k*12+12);
+  return {pv,otid,species:u16(sub.G,0),
+          heldItem:u16(sub.G,2),
+          level:d[o+84], // party battle stats: level at +84
+          nickRaw:d.subarray(o+8,o+18)};
+}
+
+/* ---- substructure decrypt that returns mutable views (for evolution) ----
+   Returns the 48 decrypted data bytes plus G/A/E/M views aliasing into it,
+   so edits to a substructure write straight into `dec`. */
+function decryptData(d,o){
+  const pv=u32(d,o), otid=u32(d,o+4), key=(pv^otid)>>>0;
+  const dec=new Uint8Array(48);
+  for(let i=0;i<48;i+=4){
+    const v=(u32(d,o+32+i)^key)>>>0;
+    dec[i]=v&255;dec[i+1]=(v>>8)&255;dec[i+2]=(v>>16)&255;dec[i+3]=(v>>>24)&255;
+  }
+  const order=ORD[pv%24], sub={};
+  for(let k=0;k<4;k++) sub[order[k]]=dec.subarray(k*12,k*12+12);
+  return {pv,otid,key,dec,sub};
+}
+/* Re-encrypt the 48 decrypted bytes back into the 100-byte mon at o,
+   recomputing the data checksum at +0x1C. */
+function encryptData(d,o,dec,pv,otid){
+  const key=(pv^otid)>>>0;
+  let cs=0; for(let i=0;i<48;i+=2) cs=(cs+(dec[i]|dec[i+1]<<8))&0xFFFF;
+  setu16(d,o+28,cs); // species/data checksum lives at offset 0x1C
+  for(let i=0;i<48;i+=4){
+    const v=((dec[i]|dec[i+1]<<8|dec[i+2]<<16|dec[i+3]<<24)>>>0 ^ key)>>>0;
+    setu32(d,o+32+i,v);
+  }
+}
+/* If the 100-byte mon at o is a trade-evolution species, evolve it in place:
+   bump the species in the Growth substructure, consume any held item
+   (Gen III held-item glitch), re-encrypt + re-checksum. Returns
+   {from,to} on evolution, or null. Does NOT touch the section checksum —
+   the caller does that once after all writes. */
+function evolveMonAt(d,o){
+  const m=decryptData(d,o);
+  const from=u16(m.sub.G,0);
+  const to=TRADE_EVOS[from];
+  if(to===undefined) return null;
+  setu16(m.sub.G,0,to);   // species
+  setu16(m.sub.G,2,0);    // held item consumed
+  encryptData(d,o,m.dec,m.pv,m.otid);
+  return {from,to};
+}
+
+// Gen III (English) proprietary character set. Covers digits, the punctuation
+// block 0xAB-0xBA (! ? . - etc.), A-Z (0xBB-0xD4), a-z (0xD5-0xEE), and space.
+// 0xFF terminates a name. Reference: Bulbapedia "Character encoding (Gen III)".
+const CMAP={};
+(()=>{
+  for(let i=0;i<10;i++)CMAP[0xA1+i]=String(i);            // 0xA1-0xAA : 0-9
+  CMAP[0xAB]="!"; CMAP[0xAC]="?"; CMAP[0xAD]="."; CMAP[0xAE]="-";
+  CMAP[0xAF]="\u2027";                                     // ‧ (middle dot)
+  CMAP[0xB0]="\u2026";                                     // … ellipsis
+  CMAP[0xB1]="\u201C"; CMAP[0xB2]="\u201D";                // “ ”
+  CMAP[0xB3]="\u2018"; CMAP[0xB4]="\u2019";                // ‘ ’ (apostrophe)
+  CMAP[0xB5]="\u2642"; CMAP[0xB6]="\u2640";                // ♂ ♀
+  CMAP[0xB7]="$"; CMAP[0xB8]=","; CMAP[0xB9]="*"; CMAP[0xBA]="/";
+  const UP="ABCDEFGHIJKLMNOPQRSTUVWXYZ"; for(let i=0;i<26;i++)CMAP[0xBB+i]=UP[i]; // 0xBB-0xD4
+  const LO="abcdefghijklmnopqrstuvwxyz"; for(let i=0;i<26;i++)CMAP[0xD5+i]=LO[i]; // 0xD5-0xEE
+  CMAP[0x00]=" ";
+})();
+function decodeName(bytes){
+  let s="";
+  for(const b of bytes){ if(b===0xFF)break; s+=CMAP[b]??"?"; }
+  return s.trim();
+}
+
+// Gen III INTERNAL species index -> "Name|sprite-slug". Saves store the
+// internal index (from the games' species table), which equals the National
+// Dex number only for #1-251; the Hoenn species (internal 277+) are ordered
+// differently, so we must map by internal index, not National Dex. Built from
+// pret/pokefirered species.h + pokesprite slugs.
+const DEX_RAW = {1:"Bulbasaur|bulbasaur",2:"Ivysaur|ivysaur",3:"Venusaur|venusaur",4:"Charmander|charmander",5:"Charmeleon|charmeleon",6:"Charizard|charizard",7:"Squirtle|squirtle",8:"Wartortle|wartortle",9:"Blastoise|blastoise",10:"Caterpie|caterpie",11:"Metapod|metapod",12:"Butterfree|butterfree",13:"Weedle|weedle",14:"Kakuna|kakuna",15:"Beedrill|beedrill",16:"Pidgey|pidgey",17:"Pidgeotto|pidgeotto",18:"Pidgeot|pidgeot",19:"Rattata|rattata",20:"Raticate|raticate",21:"Spearow|spearow",22:"Fearow|fearow",23:"Ekans|ekans",24:"Arbok|arbok",25:"Pikachu|pikachu",26:"Raichu|raichu",27:"Sandshrew|sandshrew",28:"Sandslash|sandslash",29:"NIDORAN_F|nidoran-f",30:"Nidorina|nidorina",31:"Nidoqueen|nidoqueen",32:"NIDORAN_M|nidoran-m",33:"Nidorino|nidorino",34:"Nidoking|nidoking",35:"Clefairy|clefairy",36:"Clefable|clefable",37:"Vulpix|vulpix",38:"Ninetales|ninetales",39:"Jigglypuff|jigglypuff",40:"Wigglytuff|wigglytuff",41:"Zubat|zubat",42:"Golbat|golbat",43:"Oddish|oddish",44:"Gloom|gloom",45:"Vileplume|vileplume",46:"Paras|paras",47:"Parasect|parasect",48:"Venonat|venonat",49:"Venomoth|venomoth",50:"Diglett|diglett",51:"Dugtrio|dugtrio",52:"Meowth|meowth",53:"Persian|persian",54:"Psyduck|psyduck",55:"Golduck|golduck",56:"Mankey|mankey",57:"Primeape|primeape",58:"Growlithe|growlithe",59:"Arcanine|arcanine",60:"Poliwag|poliwag",61:"Poliwhirl|poliwhirl",62:"Poliwrath|poliwrath",63:"Abra|abra",64:"Kadabra|kadabra",65:"Alakazam|alakazam",66:"Machop|machop",67:"Machoke|machoke",68:"Machamp|machamp",69:"Bellsprout|bellsprout",70:"Weepinbell|weepinbell",71:"Victreebel|victreebel",72:"Tentacool|tentacool",73:"Tentacruel|tentacruel",74:"Geodude|geodude",75:"Graveler|graveler",76:"Golem|golem",77:"Ponyta|ponyta",78:"Rapidash|rapidash",79:"Slowpoke|slowpoke",80:"Slowbro|slowbro",81:"Magnemite|magnemite",82:"Magneton|magneton",83:"Farfetch'd|farfetchd",84:"Doduo|doduo",85:"Dodrio|dodrio",86:"Seel|seel",87:"Dewgong|dewgong",88:"Grimer|grimer",89:"Muk|muk",90:"Shellder|shellder",91:"Cloyster|cloyster",92:"Gastly|gastly",93:"Haunter|haunter",94:"Gengar|gengar",95:"Onix|onix",96:"Drowzee|drowzee",97:"Hypno|hypno",98:"Krabby|krabby",99:"Kingler|kingler",100:"Voltorb|voltorb",101:"Electrode|electrode",102:"Exeggcute|exeggcute",103:"Exeggutor|exeggutor",104:"Cubone|cubone",105:"Marowak|marowak",106:"Hitmonlee|hitmonlee",107:"Hitmonchan|hitmonchan",108:"Lickitung|lickitung",109:"Koffing|koffing",110:"Weezing|weezing",111:"Rhyhorn|rhyhorn",112:"Rhydon|rhydon",113:"Chansey|chansey",114:"Tangela|tangela",115:"Kangaskhan|kangaskhan",116:"Horsea|horsea",117:"Seadra|seadra",118:"Goldeen|goldeen",119:"Seaking|seaking",120:"Staryu|staryu",121:"Starmie|starmie",122:"Mr. Mime|mr-mime",123:"Scyther|scyther",124:"Jynx|jynx",125:"Electabuzz|electabuzz",126:"Magmar|magmar",127:"Pinsir|pinsir",128:"Tauros|tauros",129:"Magikarp|magikarp",130:"Gyarados|gyarados",131:"Lapras|lapras",132:"Ditto|ditto",133:"Eevee|eevee",134:"Vaporeon|vaporeon",135:"Jolteon|jolteon",136:"Flareon|flareon",137:"Porygon|porygon",138:"Omanyte|omanyte",139:"Omastar|omastar",140:"Kabuto|kabuto",141:"Kabutops|kabutops",142:"Aerodactyl|aerodactyl",143:"Snorlax|snorlax",144:"Articuno|articuno",145:"Zapdos|zapdos",146:"Moltres|moltres",147:"Dratini|dratini",148:"Dragonair|dragonair",149:"Dragonite|dragonite",150:"Mewtwo|mewtwo",151:"Mew|mew",152:"Chikorita|chikorita",153:"Bayleef|bayleef",154:"Meganium|meganium",155:"Cyndaquil|cyndaquil",156:"Quilava|quilava",157:"Typhlosion|typhlosion",158:"Totodile|totodile",159:"Croconaw|croconaw",160:"Feraligatr|feraligatr",161:"Sentret|sentret",162:"Furret|furret",163:"Hoothoot|hoothoot",164:"Noctowl|noctowl",165:"Ledyba|ledyba",166:"Ledian|ledian",167:"Spinarak|spinarak",168:"Ariados|ariados",169:"Crobat|crobat",170:"Chinchou|chinchou",171:"Lanturn|lanturn",172:"Pichu|pichu",173:"Cleffa|cleffa",174:"Igglybuff|igglybuff",175:"Togepi|togepi",176:"Togetic|togetic",177:"Natu|natu",178:"Xatu|xatu",179:"Mareep|mareep",180:"Flaaffy|flaaffy",181:"Ampharos|ampharos",182:"Bellossom|bellossom",183:"Marill|marill",184:"Azumarill|azumarill",185:"Sudowoodo|sudowoodo",186:"Politoed|politoed",187:"Hoppip|hoppip",188:"Skiploom|skiploom",189:"Jumpluff|jumpluff",190:"Aipom|aipom",191:"Sunkern|sunkern",192:"Sunflora|sunflora",193:"Yanma|yanma",194:"Wooper|wooper",195:"Quagsire|quagsire",196:"Espeon|espeon",197:"Umbreon|umbreon",198:"Murkrow|murkrow",199:"Slowking|slowking",200:"Misdreavus|misdreavus",201:"Unown|unown",202:"Wobbuffet|wobbuffet",203:"Girafarig|girafarig",204:"Pineco|pineco",205:"Forretress|forretress",206:"Dunsparce|dunsparce",207:"Gligar|gligar",208:"Steelix|steelix",209:"Snubbull|snubbull",210:"Granbull|granbull",211:"Qwilfish|qwilfish",212:"Scizor|scizor",213:"Shuckle|shuckle",214:"Heracross|heracross",215:"Sneasel|sneasel",216:"Teddiursa|teddiursa",217:"Ursaring|ursaring",218:"Slugma|slugma",219:"Magcargo|magcargo",220:"Swinub|swinub",221:"Piloswine|piloswine",222:"Corsola|corsola",223:"Remoraid|remoraid",224:"Octillery|octillery",225:"Delibird|delibird",226:"Mantine|mantine",227:"Skarmory|skarmory",228:"Houndour|houndour",229:"Houndoom|houndoom",230:"Kingdra|kingdra",231:"Phanpy|phanpy",232:"Donphan|donphan",233:"Porygon2|porygon2",234:"Stantler|stantler",235:"Smeargle|smeargle",236:"Tyrogue|tyrogue",237:"Hitmontop|hitmontop",238:"Smoochum|smoochum",239:"Elekid|elekid",240:"Magby|magby",241:"Miltank|miltank",242:"Blissey|blissey",243:"Raikou|raikou",244:"Entei|entei",245:"Suicune|suicune",246:"Larvitar|larvitar",247:"Pupitar|pupitar",248:"Tyranitar|tyranitar",249:"Lugia|lugia",250:"Ho-Oh|ho-oh",251:"Celebi|celebi",277:"Treecko|treecko",278:"Grovyle|grovyle",279:"Sceptile|sceptile",280:"Torchic|torchic",281:"Combusken|combusken",282:"Blaziken|blaziken",283:"Mudkip|mudkip",284:"Marshtomp|marshtomp",285:"Swampert|swampert",286:"Poochyena|poochyena",287:"Mightyena|mightyena",288:"Zigzagoon|zigzagoon",289:"Linoone|linoone",290:"Wurmple|wurmple",291:"Silcoon|silcoon",292:"Beautifly|beautifly",293:"Cascoon|cascoon",294:"Dustox|dustox",295:"Lotad|lotad",296:"Lombre|lombre",297:"Ludicolo|ludicolo",298:"Seedot|seedot",299:"Nuzleaf|nuzleaf",300:"Shiftry|shiftry",301:"Nincada|nincada",302:"Ninjask|ninjask",303:"Shedinja|shedinja",304:"Taillow|taillow",305:"Swellow|swellow",306:"Shroomish|shroomish",307:"Breloom|breloom",308:"Spinda|spinda",309:"Wingull|wingull",310:"Pelipper|pelipper",311:"Surskit|surskit",312:"Masquerain|masquerain",313:"Wailmer|wailmer",314:"Wailord|wailord",315:"Skitty|skitty",316:"Delcatty|delcatty",317:"Kecleon|kecleon",318:"Baltoy|baltoy",319:"Claydol|claydol",320:"Nosepass|nosepass",321:"Torkoal|torkoal",322:"Sableye|sableye",323:"Barboach|barboach",324:"Whiscash|whiscash",325:"Luvdisc|luvdisc",326:"Corphish|corphish",327:"Crawdaunt|crawdaunt",328:"Feebas|feebas",329:"Milotic|milotic",330:"Carvanha|carvanha",331:"Sharpedo|sharpedo",332:"Trapinch|trapinch",333:"Vibrava|vibrava",334:"Flygon|flygon",335:"Makuhita|makuhita",336:"Hariyama|hariyama",337:"Electrike|electrike",338:"Manectric|manectric",339:"Numel|numel",340:"Camerupt|camerupt",341:"Spheal|spheal",342:"Sealeo|sealeo",343:"Walrein|walrein",344:"Cacnea|cacnea",345:"Cacturne|cacturne",346:"Snorunt|snorunt",347:"Glalie|glalie",348:"Lunatone|lunatone",349:"Solrock|solrock",350:"Azurill|azurill",351:"Spoink|spoink",352:"Grumpig|grumpig",353:"Plusle|plusle",354:"Minun|minun",355:"Mawile|mawile",356:"Meditite|meditite",357:"Medicham|medicham",358:"Swablu|swablu",359:"Altaria|altaria",360:"Wynaut|wynaut",361:"Duskull|duskull",362:"Dusclops|dusclops",363:"Roselia|roselia",364:"Slakoth|slakoth",365:"Vigoroth|vigoroth",366:"Slaking|slaking",367:"Gulpin|gulpin",368:"Swalot|swalot",369:"Tropius|tropius",370:"Whismur|whismur",371:"Loudred|loudred",372:"Exploud|exploud",373:"Clamperl|clamperl",374:"Huntail|huntail",375:"Gorebyss|gorebyss",376:"Absol|absol",377:"Shuppet|shuppet",378:"Banette|banette",379:"Seviper|seviper",380:"Zangoose|zangoose",381:"Relicanth|relicanth",382:"Aron|aron",383:"Lairon|lairon",384:"Aggron|aggron",385:"Castform|castform",386:"Volbeat|volbeat",387:"Illumise|illumise",388:"Lileep|lileep",389:"Cradily|cradily",390:"Anorith|anorith",391:"Armaldo|armaldo",392:"Ralts|ralts",393:"Kirlia|kirlia",394:"Gardevoir|gardevoir",395:"Bagon|bagon",396:"Shelgon|shelgon",397:"Salamence|salamence",398:"Beldum|beldum",399:"Metang|metang",400:"Metagross|metagross",401:"Regirock|regirock",402:"Regice|regice",403:"Registeel|registeel",404:"Kyogre|kyogre",405:"Groudon|groudon",406:"Rayquaza|rayquaza",407:"Latias|latias",408:"Latios|latios",409:"Jirachi|jirachi",410:"Deoxys|deoxys",411:"Chimecho|chimecho"};
+function dexName(n){ const v=DEX_RAW[n]; return v ? v.split("|")[0] : ("#"+n); }
+function dexSlug(n){ const v=DEX_RAW[n]; return v ? v.split("|")[1] : null; }
+function dexIcon(n){ const s=dexSlug(n); return s ?
+  ("https://raw.githubusercontent.com/msikma/pokesprite/master/pokemon-gen8/regular/"+s+".png") : null; }
+
+function readSave(buf){
+  // Work on the whole buffer in place: the scanner returns absolute offsets,
+  // edits happen directly, and export hands the buffer back unchanged except
+  // for the bytes we modified.
+  const d=new Uint8Array(buf);
+  if(d.length<SEC*2)               // far too small to hold any section
+    throw new Error("File is too small to be a Pokémon save ("+d.length+" bytes).");
+  // Locate the party by scanning for its section directly.
+  const toff=teamOffset(d);
+  if(toff<0) throw new Error("Couldn't find a party section in this file. If it's a brand-new game, save once in-game first; otherwise it may not be a Gen III .sav.");
+  const layout=partyLayout(d,toff);
+  if(!layout) throw new Error("Found the party section but the count looks wrong at both known offsets. The save may be blank — save once in-game first.");
+  const count=u32(d,toff+layout.countOff);
+  const party=[];
+  for(let i=0;i<count;i++){
+    const mo=toff+layout.monOff+i*100;
+    const m=decryptMon(d,mo);
+    party.push({idx:i, off:mo, species:m.species, level:m.level,
+      name:decodeName(m.nickRaw)||dexName(m.species)});
+  }
+  // trainer name lives in section id 0, at its start
+  const s0=findSectionById(d,0);
+  let trainer="Trainer";
+  if(s0>=0) trainer=decodeName(d.subarray(s0,s0+7))||"Trainer";
+  return {d,toff,count,party,trainer,layout};
+}
+
+// extract one 100-byte mon as a trade packet (raw bytes, base64)
+function extractMon(save,partyIdx){
+  const m=save.party.find(p=>p.idx===partyIdx);
+  const bytes=save.d.slice(m.off,m.off+100);
+  return {bytes, meta:{species:m.species,level:m.level,name:m.name}};
+}
+// write an incoming 100-byte mon into MY save at given party slot, evolve if
+// it's a trade-evolution species, then fix the section checksum.
+function installMon(save,partyIdx,monBytes){
+  const dst=save.toff+save.layout.monOff+partyIdx*100;
+  save.d.set(monBytes,dst);
+  // trade evolution happens on the receiving side, after the mon lands
+  const evo=evolveMonAt(save.d,dst);
+  // recompute team section checksum
+  const id=u16(save.d,save.toff+0xFF4);
+  setu16(save.d,save.toff+0xFF6, secChecksum(save.d,save.toff,id));
+  return evo; // {from,to} or null
+}
+function exportSave(save){
+  // save.d was edited in place; return a copy, byte-identical except for the
+  // party section we changed.
+  return save.d.slice(0);
+}
+
+function b64(bytes){let s="";for(const b of bytes)s+=String.fromCharCode(b);return btoa(s);}
+function unb64(str){const s=atob(str);const a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a;}
+
+/* ============================================================
+   APP STATE + UI
+   ============================================================ */
+const $=id=>document.getElementById(id);
+const logEl=$("log"); let logLines=[];
+function log(m,err){logLines.push((err?"⚠ ":"· ")+m); if(logLines.length>40)logLines.shift();
+  logEl.innerHTML=logLines.map(l=>l.startsWith("⚠")?`<span class="err">${l}</span>`:l).join("\n");
+  logEl.scrollTop=logEl.scrollHeight;}
+
+let mySave=null, mySel=null;            // my chosen party index (what I give)
+let theirParty=null, theirSel=null;     // partner's advertised party + my pick (what I take)
+let myOfferConfirmed=false, theirOfferConfirmed=false;
+let conn=null;
+
+/* The partner's most recently broadcast intent, from THEIR perspective:
+   {give:<their party slot they offer>, take:<my party slot they want>}.
+   Used to preview their pick; the binding agreement is enforced by the
+   propose/accept handshake and the symmetry check in tryFinalize(). */
+let theirDeal=null;
+
+/* Proposal handshake state.
+   proposalPending: I sent a proposal and am awaiting accept/decline.
+   incomingProposal: a proposal from my partner awaiting my response, shaped
+   {give:<their slot offered>, take:<my slot they want>, meta:<their mon meta>}. */
+let proposalPending=false;
+let incomingProposal=null;
+
+/* ---- file load ---- */
+$("meDrop").onclick=()=>$("meFile").click();
+$("meDrop").ondragover=e=>{e.preventDefault();$("meDrop").style.borderColor="var(--ink)";};
+$("meDrop").ondragleave=()=>$("meDrop").style.borderColor="";
+$("meDrop").ondrop=e=>{e.preventDefault();if(e.dataTransfer.files[0])loadFile(e.dataTransfer.files[0]);};
+$("meFile").onchange=e=>{if(e.target.files[0])loadFile(e.target.files[0]);};
+
+function loadFile(file){
+  if(!/\.sav$/i.test(file.name)){
+    const msg="Only .sav files are supported. Please choose a .sav save file.";
+    log(msg,true); alert(msg); return;
+  }
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      mySave=readSave(r.result);
+      mySave.fileName=file.name;
+      log(`Loaded ${file.name} — ${mySave.trainer}, ${mySave.count} in party.`);
+      $("meTrainer").textContent=mySave.trainer;
+      $("meDrop").classList.add("hide");
+      renderMyParty();
+      if(conn&&conn.open) sendParty();
+    }catch(err){ log(err.message,true); alert(err.message); }
+  };
+  r.readAsArrayBuffer(file);
+}
+
+function monRow(p,side){
+  const el=document.createElement("div");
+  el.className="mon";
+  const icon=dexIcon(p.species);
+  const px = icon
+    ? `<div class="px"><img src="${icon}" alt="" loading="lazy"
+         onerror="this.parentNode.textContent='\u25A3'"></div>`
+    : `<div class="px">\u25A3</div>`;
+  el.innerHTML=`${px}
+    <div class="meta"><div class="nm">${p.name}</div>
+    <div class="dx">${dexName(p.species)} · No.${p.species}</div></div>
+    <div class="lv">Lv${p.level||"?"}</div>`;
+  el.onclick=()=>{
+    // Don't allow changing the selection while a proposal is in flight — the
+    // partner is responding to a specific, frozen offer.
+    if(proposalPending){ log("Waiting for your partner to accept or decline. Cancel first to change your offer.", true); return; }
+    if(incomingProposal){ log("Respond to your partner's proposal first (Accept or Decline).", true); return; }
+    if(side==="me"){ mySel=p.idx; myOfferConfirmed=false; renderMyParty(); }
+    else{ theirSel=p.idx; theirSelMeta=p; renderTheirParty(); }
+    refreshDeal();
+    // Broadcast my current full intent so the partner's board can preview it.
+    if(conn&&conn.open) conn.send({t:"pick", give:mySel, take:theirSel});
+  };
+  if(side==="me"&&mySel===p.idx) el.classList.add("sel");
+  if(side==="you"&&theirSel===p.idx) el.classList.add("sel");
+  return el;
+}
+let theirSelMeta=null;
+
+function renderMyParty(){
+  const box=$("meList"); box.innerHTML="";
+  if(!mySave)return;
+  mySave.party.forEach(p=>box.appendChild(monRow(p,"me")));
+}
+function renderTheirParty(){
+  const box=$("youList"); box.innerHTML="";
+  if(!theirParty){box.innerHTML='<div class="drop" style="cursor:default">Waiting for partner…</div>';return;}
+  theirParty.forEach(p=>box.appendChild(monRow(p,"you")));
+}
+
+/* ---- deal strip ---- */
+function refreshDeal(){
+  const ready = mySel!=null && theirSel!=null;
+  // hide my own deal strip while I'm responding to an incoming proposal
+  $("deal").classList.toggle("show", ready && !incomingProposal);
+  if(!ready)return;
+  const mine=mySave.party.find(p=>p.idx===mySel);
+  $("dealMine").textContent=`You give: ${mine.name} (Lv${mine.level||"?"})`;
+  $("dealTheirs").textContent=`You get: ${theirSelMeta.name} (Lv${theirSelMeta.level||"?"})`;
+  const btn=$("confirmDeal");
+  if(myOfferConfirmed){
+    btn.textContent="Trading…"; btn.disabled=true;
+  }else if(proposalPending){
+    btn.textContent="Waiting for partner to accept…"; btn.disabled=true;
+  }else{
+    btn.textContent="Propose trade"; btn.disabled=false;
+  }
+}
+/* ---- incoming proposal banner ---- */
+function showProposal(){
+  if(!incomingProposal){ hideProposal(); return; }
+  const giveMon = theirParty && theirParty.find(p=>p.idx===incomingProposal.give);
+  const takeMon = mySave && mySave.party.find(p=>p.idx===incomingProposal.take);
+  const trainer = $("youTrainer").textContent || "Your partner";
+  const giveName = (incomingProposal.meta&&incomingProposal.meta.name) || (giveMon&&giveMon.name) || "their Pokémon";
+  const takeName = takeMon ? takeMon.name : "your Pokémon";
+  $("proposalText").textContent =
+    `${trainer} wants to trade their ${giveName} for your ${takeName}.`;
+  $("proposal").classList.add("show");
+  refreshDeal(); // hides my own deal strip while deciding
+}
+function hideProposal(){ $("proposal").classList.remove("show"); }
+
+$("acceptProp").onclick=()=>{
+  if(!incomingProposal) return;
+  const takeMon = mySave && mySave.party.find(p=>p.idx===incomingProposal.take);
+  if(!takeMon){ log("Can't accept — the Pokémon they want isn't in your party.", true); return; }
+  // mirror the proposed swap onto my side: I give the slot they want,
+  // I take the slot they offered.
+  mySel = incomingProposal.take;
+  theirSel = incomingProposal.give;
+  const gm = theirParty.find(p=>p.idx===incomingProposal.give);
+  theirSelMeta = gm || {name:(incomingProposal.meta&&incomingProposal.meta.name)||"?", level:"?"};
+  theirDeal = {give:incomingProposal.give, take:incomingProposal.take};
+  incomingProposal=null; hideProposal();
+  myOfferConfirmed=true;
+  conn.send({t:"accept"});                 // tell proposer I accepted
+  const pkt=extractMon(mySave,mySel);
+  conn.send({t:"confirm", mine:b64(pkt.bytes), give:mySel, take:theirSel, meta:pkt.meta});
+  log("You accepted. Sending your "+pkt.meta.name+"…");
+  renderMyParty(); renderTheirParty(); refreshDeal();
+  tryFinalize();
+};
+$("declineProp").onclick=()=>{
+  if(!incomingProposal) return;
+  incomingProposal=null; hideProposal();
+  if(conn&&conn.open) conn.send({t:"decline"});
+  log("You declined the trade.");
+  refreshDeal();
+};
+$("cancelDeal").onclick=()=>{
+  mySel=theirSel=null;myOfferConfirmed=theirOfferConfirmed=false;theirDeal=null;
+  proposalPending=false;
+  renderMyParty();renderTheirParty();refreshDeal();
+  if(conn&&conn.open)conn.send({t:"cancel"});
+};
+$("confirmDeal").onclick=()=>{
+  if(mySel==null||theirSel==null)return;
+  if(!conn||!conn.open){ log("Not connected to a partner.", true); return; }
+  if(proposalPending) return;
+  // Send an explicit proposal: my partner gets a notification to Accept the
+  // exact same swap or Decline. Nothing is committed until they accept.
+  const mine=mySave.party.find(p=>p.idx===mySel);
+  proposalPending=true; refreshDeal();
+  conn.send({t:"propose", give:mySel, take:theirSel,
+    meta:{name:mine.name, species:mine.species, level:mine.level}});
+  log("Proposed: your "+mine.name+" for their "+theirSelMeta.name+". Waiting for them to accept…");
+};
+
+/* ---- networking ---- */
+let pendingIncoming=null; // {bytes, give, take, meta} from partner's confirm
+function sendParty(){
+  if(!conn||!conn.open||!mySave)return;
+  conn.send({t:"party", trainer:mySave.trainer,
+    party:mySave.party.map(p=>({idx:p.idx,species:p.species,level:p.level,name:p.name}))});
+}
+function wireConn(c){
+  conn=c;
+  c.on("open",()=>{
+    setLive(true, c.peer); log("Connected to "+c.peer);
+    if(mySave)sendParty();
+  });
+  c.on("data",d=>handleData(d));
+  c.on("close",()=>{setLive(false);log("Partner disconnected.",true);});
+  c.on("error",e=>log("Conn error: "+e,true));
+}
+function handleData(d){
+  switch(d.t){
+    case "party":
+      theirParty=d.party; $("youTrainer").textContent=d.trainer;
+      renderTheirParty(); log(`Partner ${d.trainer} sent party (${d.party.length}).`);
+      break;
+    case "pick":
+      // Partner told us their full intent (their give / their take, their side).
+      // Record it; do NOT silently change my own selection — if their offered
+      // mon differs from the one I chose to take, the deal simply isn't agreed
+      // yet and the strip will say so.
+      theirDeal={give:d.give, take:d.take};
+      refreshDeal();
+      break;
+    case "propose":
+      // Partner actively proposed a swap. From their perspective they give
+      // d.give and take d.take. On MY board that means I'd give d.take and
+      // receive d.give. Show a notification to Accept or Decline.
+      if(myOfferConfirmed||proposalPending){
+        // I'm mid-trade or have my own proposal out — politely auto-decline.
+        if(conn&&conn.open) conn.send({t:"decline", reason:"busy"});
+        log("Ignored an incoming proposal — you have a trade in progress.", true);
+        break;
+      }
+      incomingProposal={give:d.give, take:d.take, meta:d.meta};
+      showProposal();
+      break;
+    case "accept":
+      // The partner accepted MY proposal. Lock my selection and send my mon;
+      // their accept already carried their mon (as a confirm below), so this
+      // path just commits my side.
+      if(!proposalPending) break;
+      proposalPending=false; myOfferConfirmed=true; refreshDeal();
+      {
+        const pkt=extractMon(mySave,mySel);
+        conn.send({t:"confirm", mine:b64(pkt.bytes), give:mySel, take:theirSel, meta:pkt.meta});
+        log("Partner accepted. Sending your "+pkt.meta.name+"…");
+      }
+      tryFinalize();
+      break;
+    case "decline":
+      proposalPending=false;
+      log("Partner declined the trade."+(d.reason==="busy"?" (They're mid-trade.)":""), true);
+      refreshDeal();
+      break;
+    case "cancel":
+      theirOfferConfirmed=false; myOfferConfirmed=false; proposalPending=false;
+      pendingIncoming=null; theirDeal=null; incomingProposal=null;
+      hideProposal();
+      log("Partner cancelled.");
+      refreshDeal();
+      break;
+    case "confirm":
+      theirOfferConfirmed=true;
+      // they give us d.mine (their pokemon); d.give/d.take describe the swap
+      // they confirmed, from their side. Record it for the symmetry check.
+      theirDeal={give:d.give, take:d.take};
+      pendingIncoming={bytes:unb64(d.mine), give:d.give, take:d.take, meta:d.meta};
+      log("Partner confirmed: gives "+d.meta.name+".");
+      tryFinalize();
+      break;
+  }
+}
+function tryFinalize(){
+  if(!(myOfferConfirmed&&theirOfferConfirmed&&pendingIncoming))return;
+  // SYMMETRY CHECK: both sides must have confirmed the *same* swap.
+  // From my side I give mySel and take theirSel. The partner's confirmed packet
+  // says they give pendingIncoming.give and take pendingIncoming.take. These
+  // describe one trade only if their give == my take and their take == my give.
+  const symmetric = pendingIncoming.give===theirSel && pendingIncoming.take===mySel;
+  if(!symmetric){
+    log("Trade blocked: the two sides confirmed different trades. Nothing was "
+        +"swapped. Re-select so both sides agree, then propose again.", true);
+    // reset the offer so nobody is left half-committed
+    myOfferConfirmed=theirOfferConfirmed=false; pendingIncoming=null;
+    proposalPending=false; incomingProposal=null; hideProposal();
+    if(conn&&conn.open) conn.send({t:"cancel"});
+    refreshDeal();
+    return;
+  }
+  // 1) install their mon into the slot I offered (mySel) — replaces what I gave away
+  const evo=installMon(mySave, mySel, pendingIncoming.bytes);
+  if(evo){
+    log("Trade complete. "+pendingIncoming.meta.name+" evolved into "+evoName(evo.to)+"!");
+  }else{
+    log("Trade complete. Installed "+pendingIncoming.meta.name+" into your party.");
+  }
+  // refresh my view from the modified save
+  mySave=readSave(exportSave(mySave).buffer);
+  mySel=theirSel=null; myOfferConfirmed=theirOfferConfirmed=false;
+  pendingIncoming=null; theirDeal=null; proposalPending=false; incomingProposal=null;
+  hideProposal();
+  renderMyParty(); refreshDeal();
+  // Push my updated party to the partner so their "Partner" panel reflects the
+  // Pokémon they just received from me (both sides do this, so both refresh).
+  sendParty();
+  offerDownload();
+}
+function offerDownload(){
+  const blob=new Blob([exportSave(mySave)],{type:"application/octet-stream"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  const orig=mySave.fileName||"trade.sav";
+  const dot=orig.lastIndexOf(".");
+  const stem=dot>0?orig.slice(0,dot):orig;
+  const ext=dot>0?orig.slice(dot):".sav";
+  a.href=url; a.download=stem+"-traded"+ext;
+  a.className=""; a.textContent="";
+  $("dlArea").innerHTML="";
+  const btn=document.createElement("button");
+  btn.className="go"; btn.textContent="⬇ Download your updated save";
+  btn.onclick=()=>a.click();
+  $("dlArea").appendChild(btn);
+  const note=document.createElement("span");
+  note.style.cssText="font-family:var(--mono);font-size:.78rem;color:#647;align-self:center";
+  note.textContent="Back up your original first. Re-import this into your emulator.";
+  $("dlArea").appendChild(note);
+}
+
+/* ---- PeerJS setup ---- */
+function code(){return Math.random().toString(36).slice(2,6).toUpperCase();}
+let peer;
+function initPeer(){
+  const id="LC-"+code();
+  peer=new Peer(id,{debug:1});
+  peer.on("open",pid=>{
+    $("myCode").textContent=pid.replace("LC-","");
+    log("Ready. Share your code with a friend.");
+  });
+  peer.on("connection",c=>{log("Incoming connection…");wireConn(c);});
+  peer.on("error",e=>{
+    log("Peer error: "+e.type,true);
+    if(e.type==="peer-unavailable")alert("No trainer found with that code. Check it and retry.");
+  });
+}
+$("connectBtn").onclick=()=>{
+  const v=$("peerInput").value.trim().toUpperCase();
+  if(!v){alert("Enter your friend's code.");return;}
+  log("Dialing "+v+"…");
+  const c=peer.connect("LC-"+v,{reliable:true});
+  wireConn(c);
+};
+$("copyCode").onclick=()=>{
+  navigator.clipboard.writeText($("myCode").textContent).then(()=>log("Code copied."));
+};
+function setLive(on, peer){
+  $("connDot").classList.toggle("live",on);
+  $("connText").textContent=on?"connected":"offline";
+  $("connPanel").classList.toggle("live",on);
+  if(on){
+    $("connBannerText").textContent = peer ? ("Connected to "+peer) : "Connected — ready to trade";
+  }
+}
+initPeer();
+</script>
+</body>
+</html>
